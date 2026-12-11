@@ -1,0 +1,72 @@
+name: Deploy preview (mcp.aiesec.org.eg/preview/)
+
+# Every push to a branch other than master is published to the preview address,
+# so a new version can be checked before it is merged into master and goes live.
+# Only one preview exists: the last branch pushed is the one shown.
+# archive/* branches hold the code of earlier years and are never published.
+on:
+  push:
+    branches-ignore: [master, 'archive/**']
+  workflow_dispatch:
+
+concurrency:
+  group: deploy-mcp-preview
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+env:
+  PREVIEW_URL: https://mcp.aiesec.org.eg/preview/
+
+jobs:
+  preview:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Check preview secrets are configured
+        env:
+          HAS_KEY: ${{ secrets.PREVIEW_SSH_KEY != '' }}
+          HAS_HOST: ${{ secrets.DEPLOY_HOST != '' }}
+          HAS_KNOWN_HOSTS: ${{ secrets.DEPLOY_KNOWN_HOSTS != '' }}
+        run: |
+          if [ "$HAS_KEY" != "true" ] || [ "$HAS_HOST" != "true" ] || [ "$HAS_KNOWN_HOSTS" != "true" ]; then
+            echo "::error::Secrets PREVIEW_SSH_KEY / DEPLOY_HOST / DEPLOY_KNOWN_HOSTS are not set. See DEPLOY.md."
+            exit 1
+          fi
+
+      - name: Configure SSH
+        env:
+          PREVIEW_SSH_KEY: ${{ secrets.PREVIEW_SSH_KEY }}
+          DEPLOY_KNOWN_HOSTS: ${{ secrets.DEPLOY_KNOWN_HOSTS }}
+        run: |
+          install -m 700 -d ~/.ssh
+          printf '%s\n' "$PREVIEW_SSH_KEY" > ~/.ssh/preview_key
+          chmod 600 ~/.ssh/preview_key
+          printf '%s\n' "$DEPLOY_KNOWN_HOSTS" > ~/.ssh/known_hosts
+
+      # Keep search engines away from the preview (the files in the repo are not changed).
+      - name: Mark pages as not for search engines
+        run: |
+          find . -path ./.git -prune -o -name '*.html' -print0 | xargs -0 -r sed -i \
+            's#<head>#<head><meta name="robots" content="noindex, nofollow">#I'
+
+      # The preview key is locked on the server to rsync into /var/www/mc_2021_application/preview only,
+      # so it can never touch the live site.
+      - name: Deploy preview
+        env:
+          DEPLOY_HOST: ${{ secrets.DEPLOY_HOST }}
+        run: |
+          rsync -rlp --checksum --compress --delete --omit-dir-times --stats \
+            --exclude-from=.deployignore \
+            -e "ssh -i ~/.ssh/preview_key -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes" \
+            ./ "root@${DEPLOY_HOST}:."
+          echo "### Preview of \`${GITHUB_REF_NAME}\`: ${PREVIEW_URL}" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Smoke test
+        run: |
+          code=$(curl -s -o /dev/null -w '%{http_code}' "${PREVIEW_URL}")
+          echo "${PREVIEW_URL} -> ${code}"
+          [ "$code" = "200" ]

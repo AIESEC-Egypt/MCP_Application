@@ -1,0 +1,96 @@
+name: Deploy live site (mcp.aiesec.org.eg)
+
+# Every push to master is published to the static server.
+# Can also be run by hand from the Actions tab (with an optional dry run).
+on:
+  push:
+    branches: [master]
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: "Only show what would change, don't deploy"
+        type: boolean
+        default: false
+      allow_mass_delete:
+        description: "Allow deleting more than 25 files from the server"
+        type: boolean
+        default: false
+
+# Never run two deploys of the live site at the same time.
+concurrency:
+  group: deploy-mcp-live
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+env:
+  MAX_DELETES: 25
+  SITE_URL: https://mcp.aiesec.org.eg
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Check deploy secrets are configured
+        env:
+          HAS_KEY: ${{ secrets.DEPLOY_SSH_KEY != '' }}
+          HAS_HOST: ${{ secrets.DEPLOY_HOST != '' }}
+          HAS_KNOWN_HOSTS: ${{ secrets.DEPLOY_KNOWN_HOSTS != '' }}
+        run: |
+          if [ "$HAS_KEY" != "true" ] || [ "$HAS_HOST" != "true" ] || [ "$HAS_KNOWN_HOSTS" != "true" ]; then
+            echo "::error::Deploy secrets DEPLOY_SSH_KEY / DEPLOY_HOST / DEPLOY_KNOWN_HOSTS are not set. See DEPLOY.md."
+            exit 1
+          fi
+
+      - name: Configure SSH
+        env:
+          DEPLOY_SSH_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
+          DEPLOY_KNOWN_HOSTS: ${{ secrets.DEPLOY_KNOWN_HOSTS }}
+        run: |
+          install -m 700 -d ~/.ssh
+          printf '%s\n' "$DEPLOY_SSH_KEY" > ~/.ssh/deploy_key
+          chmod 600 ~/.ssh/deploy_key
+          printf '%s\n' "$DEPLOY_KNOWN_HOSTS" > ~/.ssh/known_hosts
+
+      # The deploy key is locked on the server to rsync into /var/www/mc_2021_application only.
+      # --checksum: only files whose content changed are uploaded.
+      # --delete:   files removed from the repo are removed from the site
+      #             (except /preview/, which belongs to the preview deploy: see .deployignore).
+      - name: Preview changes (dry run)
+        env:
+          DEPLOY_HOST: ${{ secrets.DEPLOY_HOST }}
+          ALLOW_MASS_DELETE: ${{ inputs.allow_mass_delete && 'true' || 'false' }}
+        run: |
+          set -o pipefail
+          rsync -rlp --checksum --compress --delete --omit-dir-times --itemize-changes --dry-run \
+            --exclude-from=.deployignore \
+            -e "ssh -i ~/.ssh/deploy_key -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes" \
+            ./ "root@${DEPLOY_HOST}:." | tee "$RUNNER_TEMP/preview.txt"
+          uploads=$(grep -c '^<f' "$RUNNER_TEMP/preview.txt" || true)
+          deletes=$(grep -c '^\*deleting' "$RUNNER_TEMP/preview.txt" || true)
+          echo "### Live deploy: ${uploads} file(s) to upload, ${deletes} to delete" >> "$GITHUB_STEP_SUMMARY"
+          if [ "$deletes" -gt "$MAX_DELETES" ] && [ "$ALLOW_MASS_DELETE" != "true" ]; then
+            echo "::error::This deploy would delete ${deletes} files from the live site (limit ${MAX_DELETES}). Nothing was changed. If intended, run the workflow manually with 'allow_mass_delete'."
+            exit 1
+          fi
+
+      - name: Deploy
+        if: ${{ !inputs.dry_run }}
+        env:
+          DEPLOY_HOST: ${{ secrets.DEPLOY_HOST }}
+        run: |
+          rsync -rlp --checksum --compress --delete --omit-dir-times --itemize-changes --stats \
+            --exclude-from=.deployignore \
+            -e "ssh -i ~/.ssh/deploy_key -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes" \
+            ./ "root@${DEPLOY_HOST}:."
+
+      - name: Smoke test
+        if: ${{ !inputs.dry_run }}
+        run: |
+          code=$(curl -s -o /dev/null -w '%{http_code}' "${SITE_URL}/")
+          echo "/ -> ${code}"
+          [ "$code" = "200" ]

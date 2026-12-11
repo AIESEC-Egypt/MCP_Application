@@ -1,0 +1,11 @@
+# Files in the repo that must NOT be uploaded to the web server.
+# (rsync also never deletes server files that match these patterns.)
+/.git/
+/.github/
+/.gitignore
+/.deployignore
+/DEPLOY.md
+/README.md
+.DS_Store
+# The preview lives inside the live folder; the live deploy must never touch it.
+/preview/

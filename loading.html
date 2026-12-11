@@ -1,14 +1,46 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>MCP 25'26 Application</title>
-    <link rel="stylesheet" href="css/style.css">
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>MCP 27'28 Application</title>
+  <link rel="icon" type="image/png" href="img/rouh-favicon.png" />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@600&display=swap" rel="stylesheet" />
+  <style>
+    html, body { margin: 0; height: 100%; }
+    body { display: grid; place-items: center; background: radial-gradient(800px 500px at 50% 40%, #0d3152, #000D16 70%); font-family: "Inter", system-ui, sans-serif; }
+    .loader { text-align: center; }
+    canvas { width: 240px; height: 240px; display: block; margin: 0 auto; }
+    p { margin: 6px 0 0; font-weight: 600; font-size: 1.05rem; letter-spacing: .14em; text-transform: uppercase; color: #CF9B51; }
+    .dots span { display: inline-block; animation: dot 1.4s ease-in-out infinite; }
+    .dots span:nth-child(2) { animation-delay: .2s; }
+    @keyframes dot { 0%, 100% { opacity: .2; } 40% { opacity: 1; } }
+  </style>
 </head>
 <body>
-    <div class="loading-container">
-        <img src="img/loading.gif" alt="Loading" class="loading-icon">
-    </div>
+  <div class="loader">
+    <canvas id="c" width="480" height="480" aria-hidden="true"></canvas>
+    <p>It's good to be <span class="dots"><span>.</span><span>.</span></span></p>
+  </div>
+  <script>
+    (function () {
+      var c = document.getElementById("c"), ctx = c.getContext("2d"), t0 = Date.now();
+      (function draw() {
+        var t = (Date.now() - t0) / 1000, S = 480, R = 165, A = 14, center = t * 2.6 - Math.PI / 2;
+        ctx.clearRect(0, 0, S, S); ctx.lineWidth = 5; ctx.lineCap = "round"; ctx.lineJoin = "round";
+        [1, -1].forEach(function (sgn, k) {
+          ctx.beginPath();
+          for (var i = 0; i <= 360; i++) {
+            var th = i / 360 * Math.PI * 2, d = Math.atan2(Math.sin(th - center), Math.cos(th - center));
+            var r = R + sgn * A * Math.exp(-Math.pow(d / 0.85, 2)) * Math.sin(d * 11 - t * 9);
+            var x = S / 2 + r * Math.cos(th), y = S / 2 + r * Math.sin(th);
+            if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+          }
+          ctx.closePath(); ctx.strokeStyle = k === 0 ? "#CF9B51" : "rgba(242,228,201,.85)"; ctx.stroke();
+        });
+        requestAnimationFrame(draw);
+      })();
+    })();
+  </script>
 </body>
 </html>

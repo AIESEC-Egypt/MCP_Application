@@ -1,0 +1,20 @@
+
+.loading-container {
+    margin: 0;
+    font-family: Arial, sans-serif;
+    background-color: #f3f3f3;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    height: 100vh;
+    overflow: hidden;
+    text-align: center;
+}
+.pre-loader{
+    text-align: center;
+}
+
+.loading-icon {
+    height: 250px;
+    margin-bottom: 20px;
+}

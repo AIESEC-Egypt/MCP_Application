@@ -5240,14 +5240,14 @@ section.parallax .row .background-image-holder {
   z-index: 3;
   left: 0;
   width: 20.42857143em;
-  border-right: 1px solid #ececec;
+  border-right: 1px solid #102820;
   height: 100vh;
   overflow-y: scroll;
   -ms-overflow-style: none;
   padding: 2.78571429em 1.85714286em;
 }
 .nav-sidebar-column:not([class*='bg-']) {
-  background: #ffffff;
+  background: #102820;
 }
 .nav-sidebar-column.bg--dark {
   border-right: 1px solid #3f3f3f;

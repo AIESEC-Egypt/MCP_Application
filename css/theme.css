@@ -819,7 +819,8 @@ img {
 }
 .imagebg:not(.image--light) .bg--white p,
 .imagebg:not(.image--light) .bg--white ul {
-  color: #666666;
+  color: #102820;
+  font-family: montserat;
 }
 div[data-overlay] h1,
 div[data-overlay] h2,
@@ -2854,7 +2855,11 @@ a {
 .bg--white span,
 .bg--white ul,
 .bg--white a:not(.btn) {
-  color: #666666;
+  color: #102820;
+  font-family: montserrat;
+  font-weight: bold;
+  font-size: large;
+  text-align: left;
 }
 .bg--white h1,
 .bg--white h2,
@@ -5258,7 +5263,7 @@ section.parallax .row .background-image-holder {
 /*! -- Stack Nav Side Menu -- */
 .notification.side-menu {
   z-index: 9999;
-  background: #ffffff;
+  background: #caba9c;
   padding-top: 1.85714286em;
   margin: 0;
   height: 100%;
